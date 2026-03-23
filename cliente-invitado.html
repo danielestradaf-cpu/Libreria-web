@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Booknest - Catálogo</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-solid-straight/css/uicons-solid-straight.css">
+  <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css">
+  <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-solid-rounded/css/uicons-solid-rounded.css">
+</head>
+<body>
+
+<!-- Botón para carrito (solo si hay usuario) -->
+<header>
+  <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+</header>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <h2 class="logo">
+      <i class="fi fi-ss-book-open-cover"></i>
+    </h2>
+
+    <div class="buscador-wrapper">
+      <button id="toggleBuscador" class="btn-toggle-buscador" onclick="toggleBuscador()">
+        <i class="fi fi-rr-search"></i>
+        <span class="buscador-text">Buscar</span>
+      </button>
+      <div id="buscadorPanel" class="buscador-panel">
+        <input
+          type="text"
+          id="buscadorLibros"
+          placeholder="Buscar libro por título o autor..."
+          oninput="buscarLibros()"
+        >
+      </div>
+    </div>
+
+    <ul>
+      <li class="menu-item" onclick="mostrarSeccion('catalogo')">
+        <span class="icon"><i class="fi fi-rr-books"></i></span>
+        <span class="text">Catálogo</span>
+      </li>
+      <li class="menu-item" onclick="irALogin()">
+        <span class="icon"><i class="fi fi-rr-sign-in-alt"></i></span>
+        <span class="text">Iniciar Sesión</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- CONTENIDO -->
+  <div class="main-content">
+
+  <!-- CATÁLOGO -->
+  <div class="seccion">
+    <h2>Catálogo de Libros</h2>
+    <div id="catalogoLibros" class="catalogo-libros"></div>
+  </div>
+
+  </div>
+
+  <!-- MODAL PARA INICIAR SESIÓN -->
+  <div id="modalLogin" class="modal">
+    <div class="modal-contenido">
+      <h3>¿Quieres iniciar sesión para comprar?</h3>
+      <p>Para agregar al carrito y realizar compras, necesitas estar registrado.</p>
+      <div class="modal-botones">
+        <button onclick="irALogin()">Sí, iniciar sesión</button>
+        <button onclick="cerrarModalLogin()">No, continuar viendo</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let libros = JSON.parse(localStorage.getItem("libros")) || [];
+
+  document.addEventListener("DOMContentLoaded", () => {
+    mostrarLibrosCatalogo();
+  });
+
+  function mostrarLibrosCatalogo() {
+    const contenedor = document.getElementById("catalogoLibros");
+    contenedor.innerHTML = "";
+
+    if (libros.length === 0) {
+      contenedor.innerHTML = "<p>No hay libros disponibles</p>";
+      return;
+    }
+
+    const librosOrdenados = [...libros].sort((a, b) => a.titulo.localeCompare(b.titulo));
+
+    librosOrdenados.forEach((libro) => {
+      const carta = document.createElement("div");
+      carta.className = "carta-libro";
+
+      carta.innerHTML = `
+        <img src="${libro.caratula || 'img/sin-imagen.png'}">
+        <h3>${libro.titulo}</h3>
+        <p>Autor: ${libro.autor}</p>
+        <p>Estado: ${libro.estado}</p>
+        <p>$${libro.precio ? libro.precio.toLocaleString('es-CO') : '0'}</p>
+        <p>Stock: ${libro.stock}</p>
+        <div class="carta-botones">
+          <button onclick="mostrarModalLogin()">
+            <i class="fi fi-rr-shopping-cart"></i> Agregar al Carrito
+          </button>
+        </div>
+      `;
+
+      contenedor.appendChild(carta);
+    });
+  }
+
+  function buscarLibros() {
+    const texto = document.getElementById("buscadorLibros").value.toLowerCase();
+    if (!texto) {
+      mostrarLibrosCatalogo();
+      return;
+    }
+
+    const filtrados = [...libros].sort((a, b) => a.titulo.localeCompare(b.titulo)).filter(libro =>
+      libro.titulo.toLowerCase().includes(texto) ||
+      libro.autor.toLowerCase().includes(texto)
+    );
+
+    mostrarLibrosFiltrados(filtrados);
+  }
+
+  function mostrarLibrosFiltrados(filtrados) {
+    const contenedor = document.getElementById("catalogoLibros");
+    contenedor.innerHTML = "";
+
+    if (filtrados.length === 0) {
+      contenedor.innerHTML = "<p>No se encontraron libros</p>";
+      return;
+    }
+
+    filtrados.forEach((libro) => {
+      const carta = document.createElement("div");
+      carta.className = "carta-libro";
+
+      carta.innerHTML = `
+        <img src="${libro.caratula || 'img/sin-imagen.png'}">
+        <h3>${libro.titulo}</h3>
+        <p>Autor: ${libro.autor}</p>
+        <p>Precio: $${libro.precio.toFixed(2)}</p>
+        <div class="carta-botones">
+          <button onclick="mostrarModalLogin()">
+            <i class="fi fi-rr-shopping-cart"></i> Agregar al Carrito
+          </button>
+        </div>
+      `;
+      contenedor.appendChild(carta);
+    });
+  }
+
+  function toggleBuscador() {
+    const panel = document.getElementById('buscadorPanel');
+    if (!panel) return;
+    panel.classList.toggle('visible');
+    const input = document.getElementById('buscadorLibros');
+    if (panel.classList.contains('visible') && input) input.focus();
+  }
+
+  function mostrarSeccion(tipo) {
+    // Solo catálogo por ahora
+  }
+
+  function mostrarModalLogin() {
+    document.getElementById('modalLogin').style.display = 'flex';
+  }
+
+  function cerrarModalLogin() {
+    document.getElementById('modalLogin').style.display = 'none';
+  }
+
+  function irALogin() {
+    window.location.href = "login.html";
+  }
+
+  function mostrarMensaje(tipo, mensaje) {
+    const toast = document.createElement('div');
+    toast.className = `toast ${tipo}`;
+    toast.textContent = mensaje;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+  }
+</script>
+</body>
+</html>

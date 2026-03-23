@@ -4,19 +4,12 @@
   <meta charset="UTF-8">
   <title>Booknest - Cliente</title>
   <link rel="stylesheet" href="styles.css"> 
+  <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-solid-straight/css/uicons-solid-straight.css">
+<link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css">
+<link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-solid-rounded/css/uicons-solid-rounded.css">
 </head>
 <body>
-  <!-- === MENÚ FLOTANTE (botón de tres puntos) === -->
-<div class="menu-flotante" id="botonMenu">
-  <ion-icon name="ellipsis-vertical-outline"></ion-icon>
-
-  <!-- Opciones ocultas -->
-  <div class="menu-flotante-opciones2" id="menuOpciones">
-    <button class="btn-menu" onclick="verPerfil()">Ver Perfil</button>
-    <button class="btn-menu" onclick="volverAlLogin()">Cerrar Sesión</button>
-  </div>
-</div>
-
+ 
 <!-- Botón para carrito -->
 <header>
   <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
@@ -28,15 +21,75 @@
   </button>
 </header>
 
-<div class="container">
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <h2 class="logo">
+      <i class="fi fi-ss-book-open-cover"></i>
+    </h2>
+
+<div class="buscador-wrapper">
+  <button id="toggleBuscador" class="btn-toggle-buscador" onclick="toggleBuscador()">
+    <i class="fi fi-rr-search"></i>
+    <span class="buscador-text">Buscar</span>
+  </button>
+  <div id="buscadorPanel" class="buscador-panel">
+    <input 
+      type="text" 
+      id="buscadorLibros" 
+      placeholder="Buscar libro por título o autor..." 
+      oninput="buscarLibros()"
+    >
+  </div>
+</div>
+
+    <ul>
+
+      <li class="menu-item" onclick="mostrarSeccion('catalogo')">
+        <span class="icon"><i class="fi fi-rr-books"></i></span>
+        <span class="text">Catálogo</span>
+      </li>
+
+      <li class="menu-item" onclick="toggleVistaSagas()" id="btnSagas">
+        <span class="icon"><i class="fi fi-rr-books"></i></span>
+        <span class="text" id="textSagas">Ver por Sagas</span>
+      </li>
+
+      <li class="menu-item" onclick="toggleFavoritos()">
+        <span class="icon"><i class="fi fi-ss-heart"></i></span>
+        <span class="text">Favoritos</span>
+      </li>
+
+      <li class="menu-item" onclick="verPerfil()">
+        <span class="icon"><i class="fi fi-rr-user"></i></span>
+        <span class="text">Perfil</span>
+      </li>
+
+      <li class="menu-item" onclick="volverAlLogin()">
+        <span class="icon"><i class="fi fi-rr-exit"></i></span>
+        <span class="text">Salir</span>
+      </li>
+
+    </ul>
+  </div>
+
+  <!-- CONTENIDO -->
+  <div class="main-content">
 
   <!-- CATÁLOGO -->
-  <div class="seccion">
+  <div id="seccionCatalogo" class="seccion">
     <h2>Catálogo de Libros</h2>
     <div id="catalogoLibros" class="catalogo-libros"></div>
   </div>
 
-  
+  <!-- FAVORITOS -->
+  <div id="favoritosSeccion" class="seccion" style="display: none;">
+    <h2>Libros Favoritos</h2>
+    <div id="listaFavoritos" class="catalogo-libros"></div>
+    <p id="sinFavoritos" style="display:none; margin-top:10px;">No tienes favoritos aún.</p>
+  </div>
 
   <!-- MODAL CARRITO -->
   <div id="modalCarrito" class="modal">
@@ -102,11 +155,13 @@
   let carrito = usuarioActivo ? (JSON.parse(localStorage.getItem(`carrito_${usuarioActivo.usuario}`)) || []) : [];
   let historialCliente = usuarioActivo ? (JSON.parse(localStorage.getItem(`historial_${usuarioActivo.usuario}`)) || []) : [];
   let transacciones = JSON.parse(localStorage.getItem("transacciones")) || [];
+  let favoritos = usuarioActivo ? (JSON.parse(localStorage.getItem(`favoritos_${usuarioActivo.usuario}`)) || []) : [];
 
   let accionPendiente = null;
   let libroSeleccionado = null;
   let indiceSeleccionado = null;
   let compraPendiente = null;
+  let vistaSagas = false;
 
   document.addEventListener("DOMContentLoaded", () => {
     mostrarLibrosCliente();
@@ -115,6 +170,14 @@
   });
 
   function volverAlLogin() { localStorage.removeItem("rol"); window.location.href = "login.html"; }
+  
+  function toggleBuscador() {
+    const panel = document.getElementById('buscadorPanel');
+    if (!panel) return;
+    panel.classList.toggle('visible');
+    const input = document.getElementById('buscadorLibros');
+    if (panel.classList.contains('visible') && input) input.focus();
+  }
 
   function mostrarMensaje(tipo, mensaje) {
     const toast = document.createElement('div');
@@ -130,6 +193,7 @@
     if (usuarioActivo) {
       localStorage.setItem(`carrito_${usuarioActivo.usuario}`, JSON.stringify(carrito));
       localStorage.setItem(`historial_${usuarioActivo.usuario}`, JSON.stringify(historialCliente));
+      localStorage.setItem(`favoritos_${usuarioActivo.usuario}`, JSON.stringify(favoritos));
     }
   }
 
@@ -149,25 +213,178 @@
     tipoSpan.textContent = tipo ? `💳 ${tipo}` : "";
   }
 
+  function estaEnFavoritos(titulo) {
+    return favoritos.includes(titulo);
+  }
+
+  function toggleFavorito(tituloCodificado) {
+    const titulo = decodeURIComponent(tituloCodificado);
+    const index = favoritos.indexOf(titulo);
+
+    if (index >= 0) {
+      favoritos.splice(index, 1);
+      mostrarMensaje('success', `"${titulo}" eliminado de favoritos`);
+    } else {
+      favoritos.push(titulo);
+      mostrarMensaje('success', `"${titulo}" agregado a favoritos`);
+    }
+
+    guardarDatos();
+    mostrarLibrosCliente();
+    mostrarFavoritos();
+  }
+
+  function toggleFavoritos() {
+    const seccionCatalogo = document.getElementById('seccionCatalogo');
+    const seccion = document.getElementById('favoritosSeccion');
+    if (!seccion || !seccionCatalogo) return;
+    
+    const visible = seccion.style.display === 'block';
+    seccion.style.display = visible ? 'none' : 'block';
+    seccionCatalogo.style.display = visible ? 'block' : 'none';
+    
+    if (!visible) {
+      mostrarFavoritos();
+    }
+  }
+
+  function mostrarSeccion(tipo) {
+    const seccionCatalogo = document.getElementById('seccionCatalogo');
+    const seccionFavoritos = document.getElementById('favoritosSeccion');
+    
+    if (tipo === 'catalogo') {
+      if (seccionCatalogo) seccionCatalogo.style.display = 'block';
+      if (seccionFavoritos) seccionFavoritos.style.display = 'none';
+      mostrarLibrosCliente();
+    }
+  }
+
+  function mostrarFavoritos() {
+    const contenedor = document.getElementById('listaFavoritos');
+    const sinFav = document.getElementById('sinFavoritos');
+    if (!contenedor || !sinFav) return;
+
+    const favoritosLibros = libros.filter(libro => favoritos.includes(libro.titulo));
+    contenedor.innerHTML = '';
+
+    if (favoritosLibros.length === 0) {
+      sinFav.style.display = 'block';
+      contenedor.innerHTML = '';
+      return;
+    }
+
+    sinFav.style.display = 'none';
+    favoritosLibros.forEach(libro => {
+      const card = document.createElement('div');
+      card.className = 'carta-libro';
+      card.innerHTML = `
+        <img src="${libro.caratula || 'img/sin-imagen.png'}"> 
+        <h3>${libro.titulo}</h3>
+        <p>Autor: ${libro.autor}</p>
+        <p>Precio: $${libro.precio.toFixed(2)}</p>
+        <p>Stock: ${libro.stock}</p>
+        <div class="carta-botones">
+          <button class="btn-fav" title="Remover de favoritos" onclick="event.stopPropagation(); toggleFavorito('${encodeURIComponent(libro.titulo)}')">
+            <i class="fi fi-ss-heart"></i>
+          </button>
+          <button onclick="agregarCarritoPorTitulo('${encodeURIComponent(libro.titulo)}')">
+            <i class="fi fi-rr-shopping-cart"></i> Agregar al Carrito
+          </button>
+        </div>
+      `;
+      contenedor.appendChild(card);
+    });
+  }
+
+  // Devuelve una copia ordenada alfabéticamente por título.
+  function obtenerLibrosOrdenados() {
+    return [...libros].sort((a, b) => a.titulo.localeCompare(b.titulo));
+  }
+
+  function toggleVistaSagas() {
+    vistaSagas = !vistaSagas;
+    document.getElementById('textSagas').textContent = vistaSagas ? 'Ver Todos' : 'Ver por Sagas';
+    mostrarLibrosCliente();
+  }
+
   function mostrarLibrosCliente() {
     const contenedor = document.getElementById("catalogoLibros");
     contenedor.innerHTML = "";
-    if (libros.length === 0) { contenedor.innerHTML = "<p>No hay libros disponibles</p>"; return; }
-    libros.forEach((libro, i) => {
-      const carta = document.createElement("div");
-      carta.className = "carta-libro";
-      carta.innerHTML = `
-        <img src="${libro.caratula || 'img/sin-imagen.png'}" alt="Portada">
-        <h3>${libro.titulo}</h3>
-        <p>Autor: ${libro.autor}</p>
-        <p>Estado: ${libro.estado}</p>
-         <td>$${libro.precio ? libro.precio.toLocaleString('es-CO') : '0'}</td>
-        <p>Stock: ${libro.stock}</p>
-        <button onclick="abrirModal('prestamo', ${i})">Pedir Préstamo</button>
-        <button onclick="agregarCarrito(${i})">Agregar al Carrito</button>
-      `;
-      contenedor.appendChild(carta);
-    });
+
+    if (libros.length === 0) {
+      contenedor.innerHTML = "<p>No hay libros disponibles</p>";
+      return;
+    }
+
+    if (vistaSagas) {
+      // Agrupar por sagas
+      const sagas = {};
+      libros.forEach(libro => {
+        if (libro.saga) {
+          if (!sagas[libro.saga]) sagas[libro.saga] = [];
+          sagas[libro.saga].push(libro);
+        }
+      });
+
+      for (const [saga, librosSaga] of Object.entries(sagas)) {
+        const seccionSaga = document.createElement("div");
+        seccionSaga.className = "seccion-saga";
+        seccionSaga.innerHTML = `<h3>Saga: ${saga}</h3>`;
+
+        librosSaga.sort((a, b) => a.titulo.localeCompare(b.titulo)).forEach((libro) => {
+          const carta = document.createElement("div");
+          carta.className = "carta-libro";
+
+          carta.innerHTML = `
+            <img src="${libro.caratula || 'img/sin-imagen.png'}">
+            <h3>${libro.titulo}</h3>
+            <p>Autor: ${libro.autor}</p>
+            <p>Estado: ${libro.estado}</p>
+            <p>$${libro.precio ? libro.precio.toLocaleString('es-CO') : '0'}</p>
+            <p>Stock: ${libro.stock}</p>
+            <div class="carta-botones">
+              <button class="btn-fav" title="${estaEnFavoritos(libro.titulo) ? 'Remover de favoritos' : 'Agregar a favoritos'}" onclick="event.stopPropagation(); toggleFavorito('${encodeURIComponent(libro.titulo)}')">
+                <i class="${estaEnFavoritos(libro.titulo) ? 'fi fi-ss-heart' : 'fi fi-rr-heart'}"></i>
+              </button>
+              <button onclick="agregarCarritoPorTitulo('${encodeURIComponent(libro.titulo)}')">
+                <i class="fi fi-rr-shopping-cart"></i> Agregar al Carrito
+              </button>
+            </div>
+          `;
+
+          seccionSaga.appendChild(carta);
+        });
+
+        contenedor.appendChild(seccionSaga);
+      }
+    } else {
+      // Vista normal
+      const librosOrdenados = obtenerLibrosOrdenados();
+
+      librosOrdenados.forEach((libro) => {
+        const carta = document.createElement("div");
+        carta.className = "carta-libro";
+
+        carta.innerHTML = `
+          <img src="${libro.caratula || 'img/sin-imagen.png'}">
+          <h3>${libro.titulo}</h3>
+          <p>Autor: ${libro.autor}</p>
+          <p>Estado: ${libro.estado}</p>
+          <p>$${libro.precio ? libro.precio.toLocaleString('es-CO') : '0'}</p>
+          <p>Stock: ${libro.stock}</p>
+          <div class="carta-botones">
+            <button class="btn-fav" title="${estaEnFavoritos(libro.titulo) ? 'Remover de favoritos' : 'Agregar a favoritos'}" onclick="event.stopPropagation(); toggleFavorito('${encodeURIComponent(libro.titulo)}')">
+              <i class="${estaEnFavoritos(libro.titulo) ? 'fi fi-ss-heart' : 'fi fi-rr-heart'}"></i>
+            </button>
+            <button onclick="agregarCarritoPorTitulo('${encodeURIComponent(libro.titulo)}')">
+              <i class="fi fi-rr-shopping-cart"></i> Agregar al Carrito
+            </button>
+          </div>
+        `;
+
+        contenedor.appendChild(carta);
+      });
+    }
   }
 
   function abrirModal(tipo, i) {
@@ -175,7 +392,7 @@
     libroSeleccionado = libros[i];
     indiceSeleccionado = i;
     document.getElementById('modalTitulo').textContent =
-      tipo === 'comprar' ? `Comprar "${libroSeleccionado.titulo}"` : `Pedir préstamo de "${libroSeleccionado.titulo}"`;
+      `Comprar "${libroSeleccionado.titulo}"`;
     document.getElementById('modalSub').textContent = `Disponible: ${libroSeleccionado.stock} ejemplares`;
     document.getElementById('cantidadInput').value = 1;
     document.getElementById('cantidadInput').max = libroSeleccionado.stock;
@@ -189,62 +406,30 @@
     if (isNaN(cantidad) || cantidad <= 0) return;
     if (cantidad > libroSeleccionado.stock) { mostrarMensaje('error', 'Cantidad superior al stock disponible'); return; }
     if (accionPendiente === 'comprar') showCheckout(libroSeleccionado, cantidad);
-    else if (accionPendiente === 'prestamo') ejecutarPrestamo(cantidad);
     cerrarModal();
   }
 
-function ejecutarPrestamo(cantidad) {
-  const nombreCliente = usuarioActivo ? usuarioActivo.nombre : "Cliente";
-  const correoCliente = usuarioActivo ? usuarioActivo.correo : "";
-  const fechaInicio = new Date();
-  const fechaDevolucion = new Date(fechaInicio);
-  fechaDevolucion.setDate(fechaInicio.getDate() + 30); 
 
-  const fechaTexto = fechaInicio.toLocaleString();
-  const fechaDevolucionTexto = fechaDevolucion.toLocaleDateString();
- alert(`Recuerda devolver el libro antes del: ${fechaDevolucionTexto} O se le aplicara una multa de 1.500 COP por dia de retraso.`);
-  libroSeleccionado.stock -= cantidad;
+  // Agrega el libro al carrito por título (funciona con libros ordenados o filtrados)
+  function agregarCarritoPorTitulo(tituloCodificado) {
+    const titulo = decodeURIComponent(tituloCodificado);
+    const libro = libros.find(l => l.titulo === titulo);
+    if (!libro) {
+      mostrarMensaje('error', 'Libro no encontrado');
+      return;
+    }
+    if (libro.stock <= 0) {
+      mostrarMensaje('error', 'No hay stock disponible');
+      return;
+    }
 
-  // calcular días restantes desde hoy
-  const hoy = new Date();
-  const diasRestantes = Math.max(0, Math.ceil((fechaDevolucion - hoy) / (1000 * 60 * 60 * 24)));
-
-  // guardar en transacciones globales (para admin)
-  transacciones.push({
-    tipo: "prestamo",
-    fecha: fechaTexto,
-    usuario: nombreCliente,
-    correo: correoCliente,
-    libro: libroSeleccionado.titulo,
-    cantidad,
-    fechaDevolucion: fechaDevolucionTexto,
-    duracion: diasRestantes
-  });
-  localStorage.setItem("transacciones", JSON.stringify(transacciones));
-
-  // historial del cliente
-  historialCliente.push({
-    fecha: fechaTexto,
-    libro: libroSeleccionado.titulo,
-    tipo: "Préstamo",
-    estado: "Activo",
-    fechaDevolucion: fechaDevolucionTexto,
-    diasRestantes
-  });
-
-  guardarDatos();
-  mostrarMensaje("success", "Préstamo registrado correctamente");
-
-}
-
-  function agregarCarrito(i) {
-    const libro = libros[i];
-    if (libro.stock <= 0) { mostrarMensaje('error', 'No hay stock disponible'); return; }
     const existente = carrito.find(item => item.titulo === libro.titulo);
     if (existente) existente.cantidad++;
     else carrito.push({ titulo: libro.titulo, precio: libro.precio, cantidad: 1 });
+
     guardarDatos();
     mostrarCarrito();
+    actualizarContadorCarrito();
     mostrarMensaje('success', 'Agregado al carrito');
   }
 
@@ -381,8 +566,10 @@ localStorage.setItem("transacciones", JSON.stringify(transacciones));
 
   const botonMenu=document.getElementById('botonMenu');
   const menuOpciones=document.getElementById('menuOpciones');
-  botonMenu.addEventListener('click', e=>{ e.stopPropagation(); menuOpciones.style.display = menuOpciones.style.display==='flex'?'none':'flex'; });
-  window.addEventListener('click',()=>{ menuOpciones.style.display='none'; });
+  if (botonMenu && menuOpciones) {
+    botonMenu.addEventListener('click', e=>{ e.stopPropagation(); menuOpciones.style.display = menuOpciones.style.display==='flex'?'none':'flex'; });
+    window.addEventListener('click',()=>{ menuOpciones.style.display='none'; });
+  }
 
   function actualizarContadorCarrito(){
     const contador=document.getElementById("contadorCarrito");
@@ -393,12 +580,14 @@ localStorage.setItem("transacciones", JSON.stringify(transacciones));
 
   function toggleFacturas(){
     const seccionTabla=document.getElementById('tablaFacturasCliente');
+    if (!seccionTabla) return;
     seccionTabla.style.display = seccionTabla.style.display==='table'?'none':'table';
     mostrarFacturasGuardadas();
   }
 
   function mostrarFacturasGuardadas(){
     const tbody=document.querySelector("#tablaFacturasCliente tbody");
+    if (!tbody) return;
     const facturas = JSON.parse(localStorage.getItem(`facturas_${usuarioActivo.usuario}`)) || [];
     tbody.innerHTML="";
     if(facturas.length===0) tbody.innerHTML="<tr><td colspan='4'>No hay facturas</td></tr>";
@@ -435,6 +624,94 @@ function calcularFechaDevolucion(fechaInicio, dias) {
   const f = new Date(`${anio}-${mes}-${dia}`);
   f.setDate(f.getDate() + dias);
   return `${String(f.getDate()).padStart(2, "0")}/${String(f.getMonth()+1).padStart(2, "0")}/${f.getFullYear()}`;
+}
+
+function buscarLibros() {
+  const texto = document.getElementById("buscadorLibros").value.toLowerCase();
+  if (!texto) {
+    // Si el input queda vacío, mostrar catálogo completo ordenado
+    mostrarLibrosCliente();
+    return;
+  }
+
+  const filtrados = obtenerLibrosOrdenados().filter(libro =>
+    libro.titulo.toLowerCase().includes(texto) ||
+    libro.autor.toLowerCase().includes(texto)
+  );
+
+  mostrarLibrosFiltrados(filtrados);
+}
+
+function mostrarLibrosFiltrados(filtrados) {
+  const contenedor = document.getElementById("catalogoLibros");
+  contenedor.innerHTML = "";
+
+  if (filtrados.length === 0) {
+    contenedor.innerHTML = "<p>No se encontraron libros</p>";
+    return;
+  }
+
+  if (vistaSagas) {
+    // Agrupar por sagas los filtrados
+    const sagas = {};
+    filtrados.forEach(libro => {
+      if (libro.saga) {
+        if (!sagas[libro.saga]) sagas[libro.saga] = [];
+        sagas[libro.saga].push(libro);
+      }
+    });
+
+    for (const [saga, librosSaga] of Object.entries(sagas)) {
+      const seccionSaga = document.createElement("div");
+      seccionSaga.className = "seccion-saga";
+      seccionSaga.innerHTML = `<h3>Saga: ${saga}</h3>`;
+
+      librosSaga.sort((a, b) => a.titulo.localeCompare(b.titulo)).forEach((libro) => {
+        const carta = document.createElement("div");
+        carta.className = "carta-libro";
+
+        carta.innerHTML = `
+          <img src="${libro.caratula || 'img/sin-imagen.png'}">
+          <h3>${libro.titulo}</h3>
+          <p>Autor: ${libro.autor}</p>
+          <p>Precio: $${libro.precio.toFixed(2)}</p>
+          <div class="carta-botones">
+            <button class="btn-fav" title="${estaEnFavoritos(libro.titulo) ? 'Remover de favoritos' : 'Agregar a favoritos'}" onclick="event.stopPropagation(); toggleFavorito('${encodeURIComponent(libro.titulo)}')">
+              <i class="${estaEnFavoritos(libro.titulo) ? 'fi fi-ss-heart' : 'fi fi-rr-heart'}"></i>
+            </button>
+            <button onclick="agregarCarritoPorTitulo('${encodeURIComponent(libro.titulo)}')">
+              <i class="fi fi-rr-shopping-cart"></i> Agregar al Carrito
+            </button>
+          </div>
+        `;
+        seccionSaga.appendChild(carta);
+      });
+
+      contenedor.appendChild(seccionSaga);
+    }
+  } else {
+    // Vista normal
+    filtrados.forEach((libro, i) => {
+      const carta = document.createElement("div");
+      carta.className = "carta-libro";
+
+      carta.innerHTML = `
+        <img src="${libro.caratula || 'img/sin-imagen.png'}">
+        <h3>${libro.titulo}</h3>
+        <p>Autor: ${libro.autor}</p>
+        <p>Precio: $${libro.precio.toFixed(2)}</p>
+        <div class="carta-botones">
+          <button class="btn-fav" title="${estaEnFavoritos(libro.titulo) ? 'Remover de favoritos' : 'Agregar a favoritos'}" onclick="event.stopPropagation(); toggleFavorito('${encodeURIComponent(libro.titulo)}')">
+            <i class="${estaEnFavoritos(libro.titulo) ? 'fi fi-ss-heart' : 'fi fi-rr-heart'}"></i>
+          </button>
+          <button onclick="agregarCarritoPorTitulo('${encodeURIComponent(libro.titulo)}')">
+            <i class="fi fi-rr-shopping-cart"></i> Agregar al Carrito
+          </button>
+        </div>
+      `;
+      contenedor.appendChild(carta);
+    });
+  }
 }
 
 </script>
